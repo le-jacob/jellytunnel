@@ -9,14 +9,14 @@ splitdirectories = True #If the directories should be split for each person (...
 videoamount = 8 #Amount of recent videos to download for each channel | Default = 8
 deleteold = 14 #How many days to keep videos. 0 days means disabling the feature | Options = 0, *(NUMBER)*
 subscriptions = [
-    ["mandy", ["@TheLinuxEXP"]]
+    ["alex", ["@BlenderOfficial"]], ["mandy", ["@TheLinuxEXP"]]
     ]  #Use handles to fetch channels | Format = [ ["alex", ["@BlenderOfficial"]], ["mandy", ["@TheLinuxEXP"]] ]
 #downloader
 resolution = 480 #Best video height to download | Default = 480
 continuedelay = 4 #Wait delay before continuing | Default = 4
-retrydelay = 0 #Wait delay before retrying | Default = 1
+retrydelay = 1 #Wait delay before retrying | Default = 1
 maxattempts = 3 #How many times to download one video before giving up | Default = 3
-maxdownloadspeed = "10M" #How fast should the video be downloaded | Default = "4M"
+maxdownloadspeed = "4M" #How fast should the video be downloaded | Default = "4M"
 mindownloadspeed = "1M" #What is the minimum speed for downloading videos | Default = "1M"
 
 startserver = "" #Optional command for starting up your server after downloading | Options = "", "(COMMAND)"
