@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+
+
+#CONFIG
+#output
+outputfolder = "/tmp/jellytunnel/" #Where to store videos | Default = "/tmp/jellytunnel/"
+splitdirectories = True #If the directories should be split for each person (.../alex/, .../mandy/) | Default = True
+#channels
+videoamount = 8 #Amount of recent videos to download for each channel | Default = 8
+deleteold = 14 #How many days to keep videos. 0 days means disabling the feature | Options = 0, *(NUMBER)*
+subscriptions = [
+    ["mandy", ["@TheLinuxEXP"]]
+    ]  #Use handles to fetch channels | Format = [ ["alex", ["@BlenderOfficial"]], ["mandy", ["@TheLinuxEXP"]] ]
+#downloader
+resolution = 480 #Best video height to download | Default = 480
+continuedelay = 4 #Wait delay before continuing | Default = 4
+retrydelay = 0 #Wait delay before retrying | Default = 1
+maxattempts = 3 #How many times to download one video before giving up | Default = 3
+maxdownloadspeed = "10M" #How fast should the video be downloaded | Default = "4M"
+mindownloadspeed = "1M" #What is the minimum speed for downloading videos | Default = "1M"
+
+startserver = "" #Optional command for starting up your server after downloading | Options = "", "(COMMAND)"
+
+
+
+
+import os, datetime, time
+try:
+   from ytfetcher import YTFetcher
+except Exception as e:
+    print(e)
+    print("Please install ytfetcher via pip. (pip install ytfetcher)")
+try:
+    from yt_dlp import YoutubeDL
+except Exception as e:
+    print(e)
+    print("Please install yt-dlp via pip. (pip install yt-dlp)")
+
+
+joinp = os.path.join
+
+for user in subscriptions:
+    currentlocation = joinp(outputfolder, user[0])
+    os.makedirs(currentlocation, exist_ok=True)
+    locationfiles = os.listdir(currentlocation)
+
+    if deleteold != 0:
+        print("Checking old files")
+        for filey in locationfiles:
+            filey_path = joinp(currentlocation, filey)
+            today = datetime.datetime.today()
+            target_date = datetime.datetime.fromtimestamp(os.path.getctime(filey_path))
+            duration = today - target_date
+            if duration.days > deleteold:
+                os.remove(filey_path)
+                print(f"Removed: {os.path.basename(filey_path)}")
+
+
+    blacklistedvids = []
+    for filey in locationfiles:
+        filey = "".join(filey.split(".")[0:-1])
+        blacklistedvids.append(filey)
+
+    links = []
+
+    print("Fetching channels")
+    for channel in user[1]:
+        fetcher = YTFetcher.from_channel(channel_handle=channel, max_results=videoamount)
+        videos = fetcher.fetch_youtube_data()
+        print()
+        if videos:
+            for video in videos:
+                keepvid = True
+                print(video.metadata.title)
+                if video.metadata.title in blacklistedvids:
+                    keepvid = False
+                    print(f"Already exists: wont be downloaded again")
+                if video.metadata.view_count == None:
+                    keepvid = False
+                    print("No views: most likely a members-only video, or a normal video without views (in which case im sorry)")
+                if keepvid:
+                    print("Targetted")
+                print("-----")
+                if keepvid:
+                    links.append("https://" + video.metadata.url.split("https://www.")[1])
+        if links:
+            print("(Delay)")
+            time.sleep(continuedelay)
+            print("(Done)")
+
+
+    class MyLogger:
+        def debug(self, msg):
+            if msg.startswith('[debug] '):
+                print(msg)
+            else:
+                self.info(msg)
+
+        def info(self, msg):
+            global currentattempt
+            print(msg)
+            if "has already been downloaded" in msg:
+                print("(Skipping)")
+                currentattempt = maxattempts + 1
+
+        def warning(self, msg):
+            print(msg)
+
+        def error(self, msg):
+            global currentattempt
+            print(msg)
+            if "403" in msg:
+                pass
+            else:
+                print("(Skipping)")
+                currentattempt = maxattempts + 1
+
+    def my_hook(d):
+        global currentattempt
+        if d['status'] == 'finished':
+            currentattempt = maxattempts + 1
+
+
+    ydl_opts = {
+        "outtmpl": f"{currentlocation}/%(title)s.%(ext)s",
+        "format": f"bv[height<={resolution}]+ba/b[height<={resolution}]",
+        "merge_output_format": "mp4",
+        "logger": MyLogger(),
+        "progress_hooks": [my_hook],
+        "limit_rate": maxdownloadspeed,
+        "throttled_rate": mindownloadspeed,
+    }
+
+    if links:
+        print("Downloading videos")
+        for link in links:
+            downloader = YoutubeDL(ydl_opts)
+            currentattempt = 1
+            while currentattempt <= maxattempts:
+                print("(Download)")
+                try:
+                    currentattempt += 1
+                    downloader.download([link])
+                except Exception as e:
+                    print(f"(Error {currentattempt - 1}/{maxattempts})")
+
+                print("(Delay)")
+                time.sleep(retrydelay)
+            print()
+            time.sleep(continuedelay)
+            print("(Next)")
+            print()
+
+print("(Finish)")
+if startserver:
+    print("(Starting server)")
+    os.system(startserver)
